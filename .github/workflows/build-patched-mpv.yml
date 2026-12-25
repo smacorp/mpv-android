@@ -1,0 +1,37 @@
+name: Build MPV with 3-second controls auto-hide
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Check out fork
+        uses: actions/checkout@v4
+
+      - name: Apply 3-second auto-hide patch
+        run: git apply mpv-autohide-3s.patch
+
+      - name: Install build dependencies and Android SDK/NDK
+        working-directory: buildscripts
+        run: ./download.sh
+
+      - name: Build native libraries and Android APK (ARM64)
+        working-directory: buildscripts
+        run: ./buildall.sh --arch arm64
+
+      - name: Show generated APKs
+        run: find app/build/outputs/apk -type f -name '*.apk' -print
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mpv-android-autohide-3s-arm64
+          path: app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 7
