@@ -2,13 +2,19 @@
 diff --git a/app/src/main/java/is/xyz/mpv/MPVActivity.kt b/app/src/main/java/is/xyz/mpv/MPVActivity.kt
 --- a/app/src/main/java/is/xyz/mpv/MPVActivity.kt
 +++ b/app/src/main/java/is/xyz/mpv/MPVActivity.kt
-@@ -320,2 +320,3 @@
+@@ -317,6 +317,7 @@
+     override fun onDestroy() {
+         Log.v(TAG, "Exiting.")
+ 
          // Suppress any further callbacks
 +        fadeHandler.removeCallbacks(dpadIdleRunnable)
          activityIsForeground = false
-@@ -618,2 +619,15 @@
+ 
+         if (becomingNoisyReceiverRegistered) {
+@@ -617,6 +618,18 @@
+     /** dpad navigation */
      private var btnSelected = -1
-+
+ 
 +    private val dpadIdleRunnable = Runnable {
 +        if (btnSelected != -1) {
 +            btnSelected = -1
@@ -21,19 +27,59 @@ diff --git a/app/src/main/java/is/xyz/mpv/MPVActivity.kt b/app/src/main/java/is/
 +        fadeHandler.removeCallbacks(dpadIdleRunnable)
 +        fadeHandler.postDelayed(dpadIdleRunnable, 3000L)
 +    }
++
+     private var mightWantToToggleControls = false
  
-@@ -808,1 +822,2 @@
+     /** true if we're actually outputting any audio (includes the mute state, but not pausing) */
+@@ -801,10 +814,11 @@
+                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                     if (ev.action == KeyEvent.ACTION_DOWN) { // activate dpad navigation
+                         btnSelected = 0
+                         updateSelectedDpadButton()
                          showControls()
 +                        restartDpadIdleTimer()
-@@ -819,1 +834,2 @@
-                     btnSelected = -1
+                     }
+                     return true
+                 }
+             }
+             return false
+@@ -815,22 +829,26 @@
+         when (ev.keyCode) {
+             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                 if (ev.action == KeyEvent.ACTION_DOWN) { // deactivate dpad navigation
 +                    fadeHandler.removeCallbacks(dpadIdleRunnable)
-@@ -828,1 +844,2 @@
+                     btnSelected = -1
+                     updateSelectedDpadButton()
+                     hideControlsFade()
+                 }
+                 return true
+             }
+             KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                 if (ev.action == KeyEvent.ACTION_DOWN) {
+                     btnSelected = (btnSelected + 1) % dpadButtons().count()
                      updateSelectedDpadButton()
 +                    restartDpadIdleTimer()
-@@ -836,1 +853,2 @@
+                 }
+                 return true
+             }
+             KeyEvent.KEYCODE_DPAD_LEFT -> {
+                 if (ev.action == KeyEvent.ACTION_DOWN) {
+                     val count = dpadButtons().count()
+                     btnSelected = (count + btnSelected - 1) % count
                      updateSelectedDpadButton()
 +                    restartDpadIdleTimer()
-@@ -841,1 +859,2 @@
+                 }
+                 return true
+             }
+             KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER -> {
                  if (ev.action == KeyEvent.ACTION_UP) {
+                     val view = dpadButtons().elementAtOrNull(btnSelected)
+                     // 500ms appears to be the standard
+                     if (ev.eventTime - ev.downTime > 500L)
+                         view?.performLongClick()
+                     else
+                         view?.performClick()
 +                    restartDpadIdleTimer()
+                 }
+                 return true
+             }
