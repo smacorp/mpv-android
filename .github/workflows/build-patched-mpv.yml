@@ -96,6 +96,12 @@ jobs:
         working-directory: buildscripts
         run: ./download.sh
 
+      - name: Install newer Meson
+        run: |
+          python3 -m venv "$RUNNER_TEMP/meson-venv"
+          "$RUNNER_TEMP/meson-venv/bin/pip" install "meson>=1.11.0"
+          echo "$RUNNER_TEMP/meson-venv/bin" >> "$GITHUB_PATH"
+      
       - name: Build APK for ARM64
         working-directory: buildscripts
         run: ./buildall.sh --arch arm64
