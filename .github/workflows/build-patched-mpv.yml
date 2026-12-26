@@ -16,6 +16,7 @@ jobs:
       - name: Check out fork
         uses: actions/checkout@v4
 
+      
       - name: Apply auto-hide changes to MPVActivity.kt
         run: |
           python3 - <<'PY'
@@ -24,30 +25,23 @@ jobs:
           p = Path("app/src/main/java/is/xyz/mpv/MPVActivity.kt")
           s = p.read_text()
 
-          def replace_once(old, new, label):
+          def replace(old, new, name):
               global s
-              count = s.count(old)
-              if count != 1:
-                  raise SystemExit(
-                      f"ERROR: {label}: expected exactly 1 match, found {count}"
-                  )
+              n = s.count(old)
+              if n != 1:
+                  raise SystemExit(f"ERROR {name}: found {n}, expected 1")
               s = s.replace(old, new, 1)
-              print(f"OK: {label}")
+              print("OK:", name)
 
-          replace_once(
-              """        // Suppress any further callbacks
-                  activityIsForeground = false""",
-              """        // Suppress any further callbacks
-                  fadeHandler.removeCallbacks(dpadIdleRunnable)
-                  activityIsForeground = false""",
-              "onDestroy cleanup"
+          replace(
+              "        // Suppress any further callbacks\n        activityIsForeground = false",
+              "        // Suppress any further callbacks\n        fadeHandler.removeCallbacks(dpadIdleRunnable)\n        activityIsForeground = false",
+              "cleanup"
           )
 
-          replace_once(
-              """    /** dpad navigation */
-              private var btnSelected = -1""",
-              """    /** dpad navigation */
-              private var btnSelected = -1
+          replace(
+              "    private var btnSelected = -1",
+              """    private var btnSelected = -1
 
               private val dpadIdleRunnable = Runnable {
                   if (btnSelected != -1) {
@@ -61,72 +55,41 @@ jobs:
                   fadeHandler.removeCallbacks(dpadIdleRunnable)
                   fadeHandler.postDelayed(dpadIdleRunnable, 3000L)
               }""",
-              "D-pad idle timer"
+              "timer"
           )
 
-          replace_once(
-              """                        showControls()
-                      }
-                      return true
-                  }
-              }
-              return false
-          }
-          // this runs when dpad navigation is active:""",
-              """                        showControls()
-                        restartDpadIdleTimer()
-                      }
-                      return true
-                  }
-              }
-              return false
-          }
-          // this runs when dpad navigation is active:""",
-              "start timer on D-pad activation"
+          replace(
+              "                        updateSelectedDpadButton()\n                        showControls()",
+              "                        updateSelectedDpadButton()\n                        showControls()\n                        restartDpadIdleTimer()",
+              "activation"
           )
 
-          replace_once(
-              """                if (ev.action == KeyEvent.ACTION_DOWN) { // deactivate dpad navigation
-                      btnSelected = -1""",
-              """                if (ev.action == KeyEvent.ACTION_DOWN) { // deactivate dpad navigation
-                      fadeHandler.removeCallbacks(dpadIdleRunnable)
-                      btnSelected = -1""",
-              "cancel timer on immediate hide"
+          replace(
+              "                if (ev.action == KeyEvent.ACTION_DOWN) { // deactivate dpad navigation\n                    btnSelected = -1",
+              "                if (ev.action == KeyEvent.ACTION_DOWN) { // deactivate dpad navigation\n                    fadeHandler.removeCallbacks(dpadIdleRunnable)\n                    btnSelected = -1",
+              "immediate hide"
           )
 
-          replace_once(
-              """                    btnSelected = (btnSelected + 1) % dpadButtons().count()
-                      updateSelectedDpadButton()""",
-              """                    btnSelected = (btnSelected + 1) % dpadButtons().count()
-                      updateSelectedDpadButton()
-                      restartDpadIdleTimer()""",
-              "reset timer on right"
+          replace(
+              "                    btnSelected = (btnSelected + 1) % dpadButtons().count()\n                    updateSelectedDpadButton()",
+              "                    btnSelected = (btnSelected + 1) % dpadButtons().count()\n                    updateSelectedDpadButton()\n                    restartDpadIdleTimer()",
+              "right"
           )
 
-          replace_once(
-              """                    btnSelected = (count + btnSelected - 1) % count
-                      updateSelectedDpadButton()""",
-              """                    btnSelected = (count + btnSelected - 1) % count
-                      updateSelectedDpadButton()
-                      restartDpadIdleTimer()""",
-              "reset timer on left"
+          replace(
+              "                    btnSelected = (count + btnSelected - 1) % count\n                    updateSelectedDpadButton()",
+              "                    btnSelected = (count + btnSelected - 1) % count\n                    updateSelectedDpadButton()\n                    restartDpadIdleTimer()",
+              "left"
           )
 
-          replace_once(
-              """                    else
-                          view?.performClick()
-                  }
-                  return true""",
-              """                    else
-                          view?.performClick()
-                      restartDpadIdleTimer()
-                  }
-                  return true""",
-              "reset timer after selection"
+          replace(
+              "                    else\n                        view?.performClick()\n                }",
+              "                    else\n                        view?.performClick()\n                    restartDpadIdleTimer()\n                }",
+              "selection"
           )
 
           p.write_text(s)
-          print("All changes applied successfully.")
+          print("SUCCESS: all 7 modifications applied")
           PY
 
       - name: Install build dependencies and Android SDK/NDK
