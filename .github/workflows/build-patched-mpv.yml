@@ -1,3 +1,4 @@
+
 name: Build MPV with 3-second controls auto-hide
 
 on:
@@ -10,23 +11,131 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
+
     steps:
       - name: Check out fork
         uses: actions/checkout@v4
 
-      - name: Apply 3-second auto-hide patch
-        run: git apply mpv-autohide-3s.patch
+      - name: Apply auto-hide changes to MPVActivity.kt
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("app/src/main/java/is/xyz/mpv/MPVActivity.kt")
+          s = p.read_text()
+
+          def replace_once(old, new, label):
+              global s
+              count = s.count(old)
+              if count != 1:
+                  raise SystemExit(
+                      f"ERROR: {label}: expected exactly 1 match, found {count}"
+                  )
+              s = s.replace(old, new, 1)
+              print(f"OK: {label}")
+
+          replace_once(
+              """        // Suppress any further callbacks
+                  activityIsForeground = false""",
+              """        // Suppress any further callbacks
+                  fadeHandler.removeCallbacks(dpadIdleRunnable)
+                  activityIsForeground = false""",
+              "onDestroy cleanup"
+          )
+
+          replace_once(
+              """    /** dpad navigation */
+              private var btnSelected = -1""",
+              """    /** dpad navigation */
+              private var btnSelected = -1
+
+              private val dpadIdleRunnable = Runnable {
+                  if (btnSelected != -1) {
+                      btnSelected = -1
+                      updateSelectedDpadButton()
+                      hideControlsFade()
+                  }
+              }
+
+              private fun restartDpadIdleTimer() {
+                  fadeHandler.removeCallbacks(dpadIdleRunnable)
+                  fadeHandler.postDelayed(dpadIdleRunnable, 3000L)
+              }""",
+              "D-pad idle timer"
+          )
+
+          replace_once(
+              """                        showControls()
+                      }
+                      return true
+                  }
+              }
+              return false
+          }
+          // this runs when dpad navigation is active:""",
+              """                        showControls()
+                        restartDpadIdleTimer()
+                      }
+                      return true
+                  }
+              }
+              return false
+          }
+          // this runs when dpad navigation is active:""",
+              "start timer on D-pad activation"
+          )
+
+          replace_once(
+              """                if (ev.action == KeyEvent.ACTION_DOWN) { // deactivate dpad navigation
+                      btnSelected = -1""",
+              """                if (ev.action == KeyEvent.ACTION_DOWN) { // deactivate dpad navigation
+                      fadeHandler.removeCallbacks(dpadIdleRunnable)
+                      btnSelected = -1""",
+              "cancel timer on immediate hide"
+          )
+
+          replace_once(
+              """                    btnSelected = (btnSelected + 1) % dpadButtons().count()
+                      updateSelectedDpadButton()""",
+              """                    btnSelected = (btnSelected + 1) % dpadButtons().count()
+                      updateSelectedDpadButton()
+                      restartDpadIdleTimer()""",
+              "reset timer on right"
+          )
+
+          replace_once(
+              """                    btnSelected = (count + btnSelected - 1) % count
+                      updateSelectedDpadButton()""",
+              """                    btnSelected = (count + btnSelected - 1) % count
+                      updateSelectedDpadButton()
+                      restartDpadIdleTimer()""",
+              "reset timer on left"
+          )
+
+          replace_once(
+              """                    else
+                          view?.performClick()
+                  }
+                  return true""",
+              """                    else
+                          view?.performClick()
+                      restartDpadIdleTimer()
+                  }
+                  return true""",
+              "reset timer after selection"
+          )
+
+          p.write_text(s)
+          print("All changes applied successfully.")
+          PY
 
       - name: Install build dependencies and Android SDK/NDK
         working-directory: buildscripts
         run: ./download.sh
 
-      - name: Build native libraries and Android APK (ARM64)
+      - name: Build APK for ARM64
         working-directory: buildscripts
         run: ./buildall.sh --arch arm64
-
-      - name: Show generated APKs
-        run: find app/build/outputs/apk -type f -name '*.apk' -print
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
