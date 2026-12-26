@@ -26,8 +26,8 @@ fi
 ./scripts/config.py set MBEDTLS_THREADING_PTHREAD
 
 opts=(
-	# prevent linking with -lpthread, which does not exist on Android
-	'THREADING=bionic'
+    'THREADING=bionic'
+    'SHARED=1'
 )
 make "${opts[@]}" -j$cores no_test
 make "${opts[@]}" DESTDIR="$prefix_dir" install
