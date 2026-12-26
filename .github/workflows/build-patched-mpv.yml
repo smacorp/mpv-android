@@ -104,7 +104,7 @@ jobs:
       
       - name: Build APK for ARM64
         working-directory: buildscripts
-        run: ./buildall.sh --arch arm64
+        run: ./buildall.sh --arch armv7l
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
